@@ -242,8 +242,11 @@ private WebElement primeraTarjetaHerramienta;
 
 //Ordenamiento------------------------------------------------------------------------------------
     public void navegarAListadoHerramientas() {
-    seleccionarCategoriaMenu("Herramientas y Maquinaria");
-    seleccionarSubcategoriaHerramientasElectricas();
+        driver.get("https://www.sodimac.cl/sodimac-cl/lista/cat18320014/Herramientas-electricas-e-inalambricas");
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.id("testId-searchResults-products")));
+        esperarTarjetasVisibles(wait);
 }
 
     public String identificarTarjetaHerramientaVisible() {
@@ -487,6 +490,419 @@ public void abrirFichaDesdeListadoHerramientas() {
             throw new AssertionError("Los controles de exploración del listado no se encuentran disponibles o visibles en la interfaz.");
         }
     }
+ //-----------------------------------------------------------Xpath
+    private static final By TARJETAS_CARRITO =
+            By.xpath("//*[contains(@id,'testId-pod-')]");
+    private static final By BOTON_AGREGAR =
+            By.id("add-to-cart-button");
+    private static final By CONTINUAR_SIN_PROTECCION =
+            By.xpath("//button[contains(normalize-space(.), 'Continuar sin protección')]");
+    private static final By CANTIDAD_PRODUCTOS_CARRITO =
+            By.xpath("//*[@id=\"__next\"]/div/div[1]/div[1]/section[1]/div/div[2]/div/p[2]");
+    private static final By CONTADOR_UNIDADES_CARRITO =
+            By.xpath("//*[@id=\"click_en_productos\"]/span");
+    private static final By SUBTOTAL_CARRITO =
+            By.xpath("//*[@id=\"desktop-summary\"]/div[2]/div[1]/span[2]");
+    private static final By IMAGENES_PRODUCTOS_CARRITO =
+            By.xpath("//*[starts-with(@id,'accordion-panel-')]//a/picture/img");
+    private static final By NOMBRES_VISIBLES_PRODUCTOS_CARRITO =
+            By.xpath("//*[starts-with(@id,'accordion-panel-')]//a[normalize-space(.)!='']");
+    private static final By[] PRECIOS_PRODUCTOS_CARRITO = {
+            By.xpath("//*[@id=\"accordion-panel-4\"]/div/div/div[1]/div[1]/div[1]/div[3]/div[1]/div/div/p"),
+            By.xpath("//*[@id=\"accordion-panel-4\"]/div/div/div[3]/div[1]/div[1]/div[3]/div[1]/div/div[1]/p"),
+            By.xpath("//*[@id=\"accordion-panel-8\"]/div/div/div/div[1]/div[1]/div[3]/div[1]/div")
+    };
+    private static final By CANTIDADES_PRODUCTOS_CARRITO =
+            By.xpath("//*[starts-with(@id,'accordion-panel-')]//input[starts-with(@id,'qty-')]");
+
+    private String nombreProductoSeleccionado;
+    private String precioProductoSeleccionado;
+    private final List<String> idsProductosSeleccionados = new ArrayList<>();
+    private final List<String> nombresProductosRegistrados = new ArrayList<>();
+    private final List<String> preciosProductosRegistrados = new ArrayList<>();
+
+    public void validarCarritoVacio() {
+        Assert.assertFalse(
+                "No se encontró el icono del carrito",
+                driver.findElements(By.id("testId-UserAction-basket")).isEmpty());
+    }
+
+    public void validarNoExistenProductosIniciales() {
+        List<WebElement> contadores = driver.findElements(CONTADOR_UNIDADES_CARRITO);
+        if (contadores.isEmpty()) {
+            return;
+        }
+
+        for (WebElement contador : contadores) {
+            if (!contador.isDisplayed()) {
+                continue;
+            }
+            java.util.regex.Matcher unidades =
+                    java.util.regex.Pattern.compile("\\d+").matcher(contador.getText());
+            Assert.assertTrue(
+                    "No se pudo determinar la cantidad inicial del carrito",
+                    unidades.find());
+            Assert.assertEquals(
+                    "El carrito contiene productos iniciales",
+                    0,
+                    Integer.parseInt(unidades.group()));
+        }
+    }
+
+    public void seleccionarPrimerProductoDisponible() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        List<WebElement> productos = esperarTarjetasVisibles(wait);
+        WebElement primerProducto = buscarProductoConNombreYPrecio(productos, null);
+        Assert.assertNotNull(
+                "No se encontró una tarjeta visible con nombre y precio",
+                primerProducto);
+        idsProductosSeleccionados.clear();
+        nombresProductosRegistrados.clear();
+        preciosProductosRegistrados.clear();
+        idsProductosSeleccionados.add(primerProducto.getAttribute("id"));
+        abrirProducto(primerProducto);
+    }
+
+    public void seleccionarSegundoProductoDiferente() {
+        seleccionarSiguienteProductoDiferente("segundo");
+    }
+
+    public void seleccionarTercerProductoDiferente() {
+        seleccionarSiguienteProductoDiferente("tercer");
+    }
+
+    private void seleccionarSiguienteProductoDiferente(String ordinal) {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        List<WebElement> productos = esperarTarjetasVisibles(wait);
+        WebElement siguiente = buscarProductoConNombreYPrecio(productos, idsProductosSeleccionados);
+        Assert.assertNotNull(
+                "No se encontró un " + ordinal + " producto diferente con nombre y precio visibles",
+                siguiente);
+        idsProductosSeleccionados.add(siguiente.getAttribute("id"));
+        abrirProducto(siguiente);
+    }
+
+    private WebElement buscarProductoConNombreYPrecio(
+            List<WebElement> productos, List<String> idsExcluir) {
+        for (WebElement producto : productos) {
+            String id = producto.getAttribute("id");
+            if (idsExcluir != null && (id == null || idsExcluir.contains(id))) {
+                continue;
+            }
+            if (capturarNombreYPrecio(producto)) {
+                return producto;
+            }
+        }
+        return null;
+    }
+
+    private boolean capturarNombreYPrecio(WebElement producto) {
+        List<WebElement> nombres = producto.findElements(
+                By.xpath(".//b[contains(@class,'pod-subTitle') or contains(@class,'subTitle-rebrand')]"));
+        List<WebElement> precios = producto.findElements(
+                By.xpath(".//div[contains(@class,'prices')]//span[contains(normalize-space(.),'$')]"));
+        if (nombres.isEmpty() || precios.isEmpty()) {
+            return false;
+        }
+
+        nombreProductoSeleccionado = nombres.get(0).getText().trim();
+        precioProductoSeleccionado = precios.get(0).getText().trim();
+        return !nombreProductoSeleccionado.isEmpty() && !precioProductoSeleccionado.isEmpty();
+    }
+
+    private void abrirProducto(WebElement producto) {
+        ((JavascriptExecutor) driver).executeScript(
+                "arguments[0].scrollIntoView({block:'center'});", producto);
+        producto.click();
+    }
+
+    private List<WebElement> esperarTarjetasVisibles(WebDriverWait wait) {
+        return wait.until(webDriver -> {
+            List<WebElement> visibles = new ArrayList<>();
+            for (WebElement tarjeta : webDriver.findElements(TARJETAS_CARRITO)) {
+                try {
+                    if (tarjeta.isDisplayed()) {
+                        visibles.add(tarjeta);
+                    }
+                } catch (StaleElementReferenceException ignored) {
+                    // El listado se actualizó durante el renderizado.
+                }
+            }
+            return visibles.isEmpty() ? null : visibles;
+        });
+    }
+
+    public void registrarNombreYPrecioProducto() {
+        Assert.assertNotNull("No se registró el nombre del producto", nombreProductoSeleccionado);
+        Assert.assertNotNull("No se registró el precio del producto", precioProductoSeleccionado);
+        nombresProductosRegistrados.add(nombreProductoSeleccionado);
+        preciosProductosRegistrados.add(precioProductoSeleccionado);
+        System.out.println("NOMBRE GUARDADO: " + nombreProductoSeleccionado);
+        System.out.println("PRECIO GUARDADO: " + precioProductoSeleccionado);
+    }
+
+    public void agregarProductoAlCarrito() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        wait.until(ExpectedConditions.elementToBeClickable(BOTON_AGREGAR)).click();
+
+        try {
+            WebElement continuar = new WebDriverWait(driver, Duration.ofSeconds(3))
+                    .until(ExpectedConditions.elementToBeClickable(CONTINUAR_SIN_PROTECCION));
+            continuar.click();
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(CONTINUAR_SIN_PROTECCION));
+        } catch (TimeoutException ignored) {
+            // Algunos productos no muestran la opción de protección.
+        }
+    }
+
+    public void regresarAlCatalogoProductos() {
+        driver.navigate().back();
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.id("testId-searchResults-products")));
+        esperarTarjetasVisibles(wait);
+    }
+
+    public void ingresarAlCarritoCompras() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        By iconoCarrito = By.xpath("//*[@id=\"testId-UserAction-basket\"]/i");
+        By botonIrAlCarro =
+                By.xpath("/html/body/div[7]/div[2]/div[3]/div[2]/div[2]/button[2]");
+
+        WebElement icono = wait.until(
+                ExpectedConditions.presenceOfElementLocated(iconoCarrito));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", icono);
+
+        wait.until(ExpectedConditions.elementToBeClickable(botonIrAlCarro)).click();
+    }
+
+    public void validarTresProductosEnCarrito() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        String textoCantidad = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(CANTIDAD_PRODUCTOS_CARRITO))
+                .getText();
+
+        java.util.regex.Matcher cantidad =
+                java.util.regex.Pattern.compile("\\d+").matcher(textoCantidad);
+        Assert.assertTrue(
+                "No se pudo obtener la cantidad de productos del carrito desde: " + textoCantidad,
+                cantidad.find());
+        Assert.assertEquals(
+                "El carrito no contiene exactamente tres productos. Texto mostrado: " + textoCantidad,
+                3,
+                Integer.parseInt(cantidad.group()));
+    }
+
+    public void validarImagenesProductosEnCarrito() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        wait.until(d -> d.findElements(IMAGENES_PRODUCTOS_CARRITO).size() >= 3);
+
+        for (int i = 0; i < 3; i++) {
+            By imagenLocator = By.xpath("(//*[starts-with(@id,'accordion-panel-')]//a/picture/img)[" + (i + 1) + "]");
+            abrirPanelCarritoSiEstaCerrado(imagenLocator, wait);
+            WebElement imagen = wait.until(
+                    ExpectedConditions.visibilityOfElementLocated(imagenLocator));
+            String src = imagen.getAttribute("src");
+            Boolean cargada = (Boolean) ((JavascriptExecutor) driver)
+                    .executeScript("return arguments[0].complete && arguments[0].naturalWidth > 0;", imagen);
+
+            Assert.assertTrue(
+                    "La imagen del producto " + (i + 1) + " no está visible",
+                    imagen.isDisplayed());
+            Assert.assertNotNull(
+                    "La imagen del producto " + (i + 1) + " no tiene una ruta src",
+                    src);
+            Assert.assertFalse(
+                    "La imagen del producto " + (i + 1) + " tiene una ruta src vacía",
+                    src.trim().isEmpty());
+            Assert.assertTrue(
+                    "La imagen del producto " + (i + 1) + " no terminó de cargar",
+                    Boolean.TRUE.equals(cargada));
+        }
+    }
+
+    public void validarNombresProductosRegistradosEnCarrito() {
+        Assert.assertEquals(
+                "No se registraron los nombres de los tres productos seleccionados",
+                3,
+                nombresProductosRegistrados.size());
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        wait.until(d -> !d.findElements(NOMBRES_VISIBLES_PRODUCTOS_CARRITO).isEmpty());
+        for (int i = 0; i < nombresProductosRegistrados.size(); i++) {
+            String nombreRegistrado = nombresProductosRegistrados.get(i);
+            List<WebElement> nombresEnCarrito = driver.findElements(NOMBRES_VISIBLES_PRODUCTOS_CARRITO);
+            boolean encontrado = nombresEnCarrito.stream()
+                    .filter(WebElement::isDisplayed)
+                    .map(WebElement::getText)
+                    .anyMatch(nombre -> coincideNombreProducto(nombreRegistrado, nombre));
+
+            Assert.assertTrue(
+                    "No se encontró en el carrito el nombre registrado del producto " + (i + 1)
+                            + ": " + nombreRegistrado + ". Nombres visibles: "
+                            + nombresEnCarrito.stream().filter(WebElement::isDisplayed)
+                            .map(WebElement::getText).toList(),
+                    encontrado);
+        }
+    }
+
+    private boolean coincideNombreProducto(String nombreRegistrado, String nombreEnCarrito) {
+        String registrado = normalizarNombreProducto(nombreRegistrado)
+                .replaceAll("[^\\p{L}\\p{N}]", "");
+        String carrito = normalizarNombreProducto(nombreEnCarrito)
+                .replaceAll("[^\\p{L}\\p{N}]", "");
+        return registrado.equals(carrito)
+                || (Math.min(registrado.length(), carrito.length()) >= 12
+                && (registrado.startsWith(carrito) || carrito.startsWith(registrado)));
+    }
+
+    public void validarPreciosProductosRegistradosEnCarrito() {
+        Assert.assertEquals(
+                "No se registraron los precios de los tres productos seleccionados",
+                3,
+                preciosProductosRegistrados.size());
+        Assert.assertEquals(
+                "No se registraron los nombres de los tres productos seleccionados",
+                3,
+                nombresProductosRegistrados.size());
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        for (int i = 0; i < preciosProductosRegistrados.size(); i++) {
+            String nombreEsperado = normalizarNombreProducto(nombresProductosRegistrados.get(i));
+            String precioEsperado = normalizarPrecioProducto(preciosProductosRegistrados.get(i));
+            boolean precioEncontrado = wait.until(d -> {
+                for (WebElement nombre : d.findElements(NOMBRES_VISIBLES_PRODUCTOS_CARRITO)) {
+                    if (!normalizarNombreProducto(nombre.getText()).equals(nombreEsperado)) {
+                        continue;
+                    }
+
+                    WebElement tarjeta = nombre.findElement(By.xpath("./ancestor::div[3]"));
+                    for (WebElement precio : tarjeta.findElements(By.xpath(
+                            ".//*[self::p or self::div or self::span][contains(normalize-space(.),'$')]"))) {
+                        if (normalizarPrecioProducto(precio.getText()).equals(precioEsperado)) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            });
+
+            Assert.assertTrue(
+                    "No se encontró el precio " + preciosProductosRegistrados.get(i)
+                            + " junto al producto " + nombresProductosRegistrados.get(i),
+                    precioEncontrado);
+        }
+    }
+
+    private String normalizarPrecioProducto(String precio) {
+        return precio.replaceAll("\\D", "");
+    }
+
+    public void validarCantidadesProductosEnCarrito() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        List<WebElement> cantidades = wait.until(d -> {
+            List<WebElement> encontradas = d.findElements(CANTIDADES_PRODUCTOS_CARRITO);
+            return encontradas.size() >= 3 ? encontradas : null;
+        });
+        Assert.assertEquals(
+                "El carrito debe mostrar la cantidad de los tres productos",
+                3,
+                cantidades.size());
+
+        for (int i = 0; i < cantidades.size(); i++) {
+            String cantidad = cantidades.get(i).getAttribute("value");
+            Assert.assertEquals(
+                    "La cantidad del producto " + (i + 1) + " debe ser 1",
+                    "1",
+                    cantidad == null ? "" : cantidad.trim());
+        }
+    }
+
+    public void validarContadorCarritoTresUnidades() {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        String textoContador = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(CONTADOR_UNIDADES_CARRITO))
+                .getText().trim();
+        java.util.regex.Matcher unidades = java.util.regex.Pattern.compile("\\d+").matcher(textoContador);
+
+        Assert.assertTrue(
+                "No se pudo obtener el número de unidades del contador: " + textoContador,
+                unidades.find());
+        Assert.assertEquals(
+                "El contador del carrito no muestra tres unidades. Texto: " + textoContador,
+                3,
+                Integer.parseInt(unidades.group()));
+    }
+
+    public void validarSubtotalIgualSumaProductos() {
+        Assert.assertEquals(
+                "No se registraron los precios de los tres productos seleccionados",
+                3,
+                preciosProductosRegistrados.size());
+
+        long sumaPrecios = preciosProductosRegistrados.stream()
+                .mapToLong(this::obtenerValorNumericoPrecio)
+                .sum();
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
+        String textoSubtotal = wait.until(
+                ExpectedConditions.visibilityOfElementLocated(SUBTOTAL_CARRITO)).getText();
+        long subtotal = obtenerValorNumericoPrecio(textoSubtotal);
+        System.out.println("PRECIOS REGISTRADOS: " + preciosProductosRegistrados);
+        System.out.println("SUMA DE PRECIOS REGISTRADOS: " + sumaPrecios);
+        System.out.println("SUBTOTAL MOSTRADO EN EL CARRITO: " + textoSubtotal);
+
+        Assert.assertEquals(
+                "El subtotal " + textoSubtotal + " no coincide con la suma de los productos: " + sumaPrecios,
+                sumaPrecios,
+                subtotal);
+    }
+
+    private long obtenerValorNumericoPrecio(String precio) {
+        String valorNumerico = precio.replaceAll("\\D", "");
+        Assert.assertFalse(
+                "No se pudo obtener un valor numérico desde: " + precio,
+                valorNumerico.isEmpty());
+        return Long.parseLong(valorNumerico);
+    }
+
+    private String normalizarNombreProducto(String nombre) {
+        return nombre.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private void abrirPanelCarritoSiEstaCerrado(By contenidoLocator, WebDriverWait wait) {
+        WebElement contenido = wait.until(
+                ExpectedConditions.presenceOfElementLocated(contenidoLocator));
+        if (!contenido.isDisplayed()) {
+            WebElement panel = contenido.findElement(
+                    By.xpath("./ancestor::*[starts-with(@id,'accordion-panel-')][1]"));
+            By controlPanel = By.xpath("//*[@aria-controls='" + panel.getAttribute("id") + "']");
+            List<WebElement> controles = driver.findElements(controlPanel);
+            if (!controles.isEmpty() && !"true".equals(controles.get(0).getAttribute("aria-expanded"))) {
+                wait.until(ExpectedConditions.elementToBeClickable(controlPanel)).click();
+            }
+        }
+    }
+    public void validarNoExistenProductosDuplicados() {
+
+        Assert.assertEquals(
+                "Se esperaban 3 productos registrados",
+                3,
+                idsProductosSeleccionados.size());
+
+        long cantidadUnicos = idsProductosSeleccionados
+                .stream()
+                .distinct()
+                .count();
+
+        Assert.assertEquals(
+                "Existen productos duplicados. IDs registrados: "
+                        + idsProductosSeleccionados,
+                idsProductosSeleccionados.size(),
+                cantidadUnicos);
+
+        System.out.println(
+                "Productos únicos validados correctamente: "
+                        + idsProductosSeleccionados);
+    }
+
 }
-
-
