@@ -12,7 +12,7 @@ features = "src/test/resources/features",
     glue = {"StepDefinition"},
     plugin = {"pretty", "html:target/cucumber-report.html"},
     monochrome = true,
-    tags = "@web"
+    tags = "@CP002"
 )
 public class Runner {
     public static void main(String[] args) {

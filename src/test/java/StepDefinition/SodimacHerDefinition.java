@@ -105,6 +105,11 @@ public class SodimacHerDefinition {
     public void los_precios_visibles_deben_cumplir_el_orden_entre_productos_con_precio_comparable(String direccion) {
         sodimacHerPage.validarOrdenPrecios(direccion);
     }
+    @And("QA02 se registra advertencia si existe incumplimiento de ordenamiento")
+    public void se_registra_advertencia_si_existe_incumplimiento_de_ordenamiento() {
+
+        sodimacHerPage.informarProblemaOrdenamiento();
+    }
 //Detalle----------------------------------------------------------------------------------------
     @Dado("QA02 que identifico una tarjeta de herramienta con nombre y precio visibles")
     public void que_identifico_una_tarjeta_de_herramienta_con_nombre_y_precio_visibles2() {

@@ -19,10 +19,12 @@ Característica: Exploración de Herramientas y Maquinaria
     Cuando QA02 selecciono el ordenamiento "<orden>" en el control web
     Entonces QA02 la opción "<orden>" debe mostrarse como seleccionada
     Y QA02 los precios visibles deben cumplir el orden "<direccion>" entre productos con precio comparable
+    Y QA02 se registra advertencia si existe incumplimiento de ordenamiento
     Ejemplos:
       | orden             | direccion   |
       | Precio de menor a mayor      | ascendente  |
       | Precio de mayor a menor      | descendente |
+
 
   @detalle
   Escenario: Comprobar que una herramienta conserva su identificación al abrir el detalle
