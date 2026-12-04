@@ -113,7 +113,11 @@ private WebElement primeraTarjetaHerramienta;
         }
     }
     public void cerrarPopups() {
-
+        System.out.println(
+                "popup-overlay encontrados: "
+                        + driver.findElements(
+                                By.id("popup-overlay"))
+                        .size());
         try {
 
             WebElement btnNoGracias =
@@ -143,6 +147,7 @@ private WebElement primeraTarjetaHerramienta;
             Thread.sleep(1000);
 
         } catch (Exception ignored) {}
+
     }
 
     public void seleccionarCategoriaMenu(String categoria) {
@@ -150,9 +155,32 @@ private WebElement primeraTarjetaHerramienta;
         WebDriverWait wait =
                 new WebDriverWait(driver, Duration.ofSeconds(20));
 
-        wait.until(ExpectedConditions.elementToBeClickable(menuHamburguesa));
+        cerrarPopups();
 
-        menuHamburguesa.click();
+        try {
+
+            wait.until(
+                    ExpectedConditions.invisibilityOfElementLocated(
+                            By.id("popup-overlay")));
+
+        } catch (Exception e) {
+
+            System.out.println(
+                    "popup-overlay no encontrado o ya cerrado");
+        }
+        System.out.println(
+                "popup-overlay antes click menu: "
+                        + driver.findElements(
+                                By.id("popup-overlay"))
+                        .size());
+        WebElement menu = wait.until(
+                ExpectedConditions.elementToBeClickable(
+                        menuHamburguesa));
+
+        ((JavascriptExecutor) driver)
+                .executeScript(
+                        "arguments[0].click();",
+                        menu);
 
         wait.until(
                 ExpectedConditions.visibilityOf(
@@ -818,7 +846,21 @@ public void abrirFichaDesdeListadoHerramientas() {
 
         System.out.println(
                 "CLICK AGREGAR EJECUTADO");
+        List<WebElement> contador =
+                driver.findElements(
+                        By.xpath("//*[@id='click_en_productos']/span"));
 
+        for (WebElement c : contador) {
+
+            try {
+
+                System.out.println(
+                        "CONTADOR CARRITO = "
+                                + c.getText());
+
+            } catch (Exception ignored) {
+            }
+        }
         try {
             Thread.sleep(5000);
         } catch (InterruptedException e) {
